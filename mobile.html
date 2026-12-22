@@ -1,15 +1,166 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>小组任务与验收</title>
-<style>body{max-width:680px;margin:32px auto;padding:0 18px;background:#f2f6fa;color:#193952;font:16px/1.6 'Microsoft Yahei'}h1{font-size:25px}form,article{background:white;border:1px solid #d1e2ec;padding:16px;border-radius:14px;margin:14px 0}input,button{font:inherit;border:1px solid #acc2d1;padding:9px 12px;border-radius:8px;margin:5px 6px 5px 0}input{width:100%;box-sizing:border-box}button{background:#12665b;color:white;cursor:pointer}small{color:#496777}p{overflow-wrap:anywhere}</style>
-<small>课程设计 / 本机协作原型</small><h1>小组任务与验收</h1>
-<form><input id=t placeholder="待开发的功能" required maxlength=80><input id=o placeholder="实际负责人" required maxlength=80><button>登记任务</button></form><p id=msg></p><main></main>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>课程项目任务与验收管理系统</title>
+<style>[hidden]{display:none!important}
+*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:24px;background:#f3f5f8;color:#172d42;font:16px/1.6 'Microsoft YaHei',sans-serif}
+h1{font-size:26px;margin:0}h2{font-size:19px;margin:0 0 8px}p{margin:6px 0;overflow-wrap:anywhere}
+header,nav,.row,.metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:16px}section,article,.metric{background:white;border:1px solid #d9e2ea;padding:18px;border-radius:14px;margin:14px 0}
+.metric{flex:1;margin:0;min-width:85px}.metric b{display:block;font-size:27px}
+input,select,button{font:inherit;border:1px solid #b6c8d5;padding:8px 12px;border-radius:8px;min-width:0}
+input{flex:1;width:100%}button,summary{cursor:pointer}button{background:#12665b;color:white;border-color:transparent}
+nav{margin:18px 0}nav button,.light{background:white;color:#254361;border-color:#c9d6df}
+nav button.active{background:#193952;color:white}small,.meta{color:#536b80}summary{color:#146a61;font-weight:bold}
+details,.issue{margin-top:12px;border-top:1px solid #e1e9ed;padding-top:10px}
+#msg:not(:empty),.answer:not(:empty){padding:12px;background:#e2f2ef;border-radius:8px;white-space:pre-wrap}
+#msg.error{background:#ffe9dc;color:#872e17}button:disabled{opacity:.6}
+.row+.row,details form{margin-top:10px}.bar{height:9px;background:#e2eaf0;border-radius:6px;overflow:hidden}.bar div{background:#148877;height:100%}
+@media(max-width:650px){body{padding:14px}h1{font-size:21px}.metric{padding:10px;font-size:14px}nav{gap:6px}nav button{padding:7px 10px}.row input{flex-basis:100%}section,article{padding:14px}}
+</style></head><body>
+<header><h1>课程项目任务与验收管理系统</h1><button class="light" id="refresh">刷新记录</button></header>
+<div class="metrics"></div>
+<nav><button data-tab="work">任务</button><button data-tab="bugs">缺陷复测</button><button data-tab="log">历史</button><button data-tab="summary">统计导出</button></nav>
+<p id="msg" role="status"></p>
+<section id="create"><h2>登记任务</h2><form class="row"><input id="t" placeholder="待开发的功能" aria-label="任务名称" maxlength="80" required><input id="o" placeholder="负责人代号" aria-label="负责人" maxlength="80" required><button>登记任务</button></form></section>
+<div class="row" id="filters"><input id="query" placeholder="搜索任务或负责人" aria-label="搜索任务或负责人"><select id="status" aria-label="任务状态"><option value="">全部状态</option><option value="0">待验收</option><option value="1">已登记成果</option></select></div>
+<main></main>
 <script>
 const $=s=>document.querySelector(s);
-async function call(path,data){
-const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});const x=await r.json();
-if(!r.ok||path==='/review'){$('#msg').textContent=(r.ok?'模型建议 · ':'')+x;return}
-$('main').replaceChildren();$('#msg').textContent='共 '+x.length+' 项，待验收 '+x.filter(r=>!r.done).length+' 项';
-for(const row of x){const a=document.createElement('article');a.innerHTML='<b></b><p></p><button>生成验收建议</button>';a.querySelector('b').textContent=row.title;a.querySelector('p').textContent=row.owner+' · '+(row.done?'已登记成果 '+row.evidence:'待验收');a.querySelector('button').onclick=()=>call('/review',row);
-if(!row.done){const e=document.createElement('input');e.placeholder='提交记录或测试依据';const b=document.createElement('button');b.textContent='登记成果';b.onclick=()=>call('/finish',{id:row.id,evidence:e.value});a.append(e,b)}
-$('main').append(a)}}
-$('form').onsubmit=e=>{e.preventDefault();call('/add',{title:$('#t').value,owner:$('#o').value})};call('/tasks')
-</script>
+const main=$('main');
+let tab='work', state;
+function element(parent,tag,text,cls=''){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  node.className=cls;
+  parent.append(node);
+  return node;
+}
+function message(text,error=false){
+  $('#msg').textContent=text;
+  $('#msg').className=error?'error':'';
+}
+async function api(path,data){
+  const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});
+  const result=await response.json();
+  if(!response.ok) throw Error(result);
+  return result;
+}
+async function refresh(){
+  state=await api('/state');
+  render();
+}
+async function submit(form,path,data,label){
+  const button=form.querySelector('button');
+  button.disabled=true;
+  try{
+    await api(path,data);
+    form.reset();
+    if(path==='/add') {$('#query').value='';$('#status').value=''}
+    await refresh();
+    message(label+'成功');
+  }catch(error){ message(error.message,true); $('#msg').scrollIntoView({block:'nearest'}) }
+  finally{button.disabled=false}
+}
+$('#create form').onsubmit=e=>{
+  e.preventDefault();
+  submit(e.target,'/add',{title:$('#t').value,owner:$('#o').value},'登记任务');
+};
+function action(parent,path,key,id,placeholder,label,extra={}){
+  const form=element(parent,'form','','row');
+  const input=element(form,'input','');
+  input.placeholder=placeholder;
+  input.setAttribute('aria-label',placeholder);
+  input.maxLength=250;
+  element(form,'button',label);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    submit(form,path,{id,[key]:input.value,...extra},label);
+  };
+}
+function taskCard(task){
+  const card=element(main,'article','');
+  element(card,'h2','#'+task.id+' '+task.title);
+  element(card,'p',task.owner+' · '+(task.done?'已登记成果':'待验收'),'meta');
+  const issues=state.issues.filter(i=>i.work_id===task.id&&!i.resolution);
+  if(issues.length)element(card,'p','待复测缺陷 '+issues.length+' 项，请前往缺陷复测。');
+  if(task.done){
+    element(card,'p','成果依据 · '+task.evidence);
+    action(card,'/reopen','reason',task.id,'重开原因','重新打开');
+  }else{
+    action(card,'/finish','evidence',task.id,'提交记录或测试依据','登记成果');
+    action(card,'/issue','problem',task.id,'描述可复现的问题','登记缺陷');
+  }
+  const details=element(card,'details','');
+  element(details,'summary','AI 验收建议');
+  element(details,'p','只发送任务标题，建议需人工核对。','meta');
+  const button=element(details,'button','生成验收建议');
+  const answer=element(details,'p','','answer');
+  button.onclick=async()=>{
+    button.disabled=true;
+    answer.textContent='正在生成…';
+    try{answer.textContent=await api('/review',{id:task.id})}
+    catch(error){answer.textContent=error.message}
+    finally{button.disabled=false}
+  };
+}
+function render(){
+  main.replaceChildren();
+  const {tasks,issues,history}=state;
+  // 查询条件只影响任务卡片，顶部计数与导出保留全量数据。
+  const names=new Map(tasks.map(t=>[t.id,t.title]));
+  const done=tasks.filter(t=>t.done).length;
+  const open=issues.filter(i=>!i.resolution).length;
+  $('.metrics').replaceChildren();
+  for(const [label,n] of [['任务总数',tasks.length],['已登记成果',done],['待复测缺陷',open]]){
+    element(element($('.metrics'),'div',label,'metric'),'b',n);
+  }
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  $('#create').hidden=$('#filters').hidden=tab!=='work';
+  if(tab==='work'){
+    const query=$('#query').value.trim().toLowerCase();
+    tasks.filter(t=>(t.title+' '+t.owner).toLowerCase().includes(query)&&(!$('#status').value||String(t.done)===$('#status').value)).forEach(taskCard);
+  }else if(tab==='bugs'){
+    for(const issue of issues){
+      const card=element(main,'article','');
+      element(card,'h2','缺陷 #'+issue.id+' · '+names.get(issue.work_id));
+      element(card,'p',issue.problem);
+      if(issue.resolution) element(card,'p','已关闭 · '+issue.resolution,'meta');
+      else action(card,'/resolve','resolution',issue.work_id,'修复内容与复测结果','关闭缺陷',{issue:issue.id});
+    }
+  }else if(tab==='log'){
+    for(const event of history){
+      const card=element(main,'article','');
+      element(card,'small',event.created+' UTC · '+names.get(event.work_id));
+      element(card,'h2',event.action);
+      element(card,'p',event.note);
+    }
+  }else{
+    const card=element(main,'section','');
+    element(card,'h2','按负责人统计');
+    for(const owner of new Set(tasks.map(t=>t.owner))){
+      const rows=tasks.filter(t=>t.owner===owner);
+      const count=rows.filter(t=>t.done).length;
+      element(card,'p',owner+' · 已登记 '+count+' / '+rows.length);
+      element(element(card,'div','','bar'),'div','').style.width=count/rows.length*100+'%';
+    }
+    element(card,'p','已关闭缺陷 '+(issues.length-open)+' / '+issues.length+' · 历史记录 '+history.length+' 条');
+    element(card,'button','导出 JSON 快照').onclick=()=>{
+      const a=document.createElement('a');
+      // 直接导出最近一次读取的快照，不上传到其他服务。
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
+      a.download='验收记录.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+  }
+  if(!main.children.length)element(main,'p','暂无符合条件的记录','meta');
+}
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{
+  tab=button.dataset.tab;message('');if(state)render();
+});
+$('#query').oninput=$('#status').onchange=()=>{if(state)render()};
+$('#refresh').onclick=()=>refresh().then(()=>message('已刷新')).catch(e=>message(e.message,true));
+refresh().catch(e=>message(e.message,true));
+</script></body></html>
+
