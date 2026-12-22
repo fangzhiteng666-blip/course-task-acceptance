@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>小组任务与验收</title>
+<style>body{max-width:680px;margin:32px auto;padding:0 18px;background:#f2f6fa;color:#193952;font:16px/1.6 'Microsoft Yahei'}h1{font-size:25px}form,article{background:white;border:1px solid #d1e2ec;padding:16px;border-radius:14px;margin:14px 0}input,button{font:inherit;border:1px solid #acc2d1;padding:9px 12px;border-radius:8px;margin:5px 6px 5px 0}input{width:100%;box-sizing:border-box}button{background:#12665b;color:white;cursor:pointer}small{color:#496777}p{overflow-wrap:anywhere}</style>
+<small>课程设计 / 本机协作原型</small><h1>小组任务与验收</h1>
+<form><input id=t placeholder="待开发的功能" required maxlength=80><input id=o placeholder="实际负责人" required maxlength=80><button>登记任务</button></form><p id=msg></p><main></main>
+<script>
+const $=s=>document.querySelector(s);
+async function call(path,data){
+const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});const x=await r.json();
+if(!r.ok||path==='/review'){$('#msg').textContent=(r.ok?'模型建议 · ':'')+x;return}
+$('main').replaceChildren();$('#msg').textContent='共 '+x.length+' 项，待验收 '+x.filter(r=>!r.done).length+' 项';
+for(const row of x){const a=document.createElement('article');a.innerHTML='<b></b><p></p><button>生成验收建议</button>';a.querySelector('b').textContent=row.title;a.querySelector('p').textContent=row.owner+' · '+(row.done?'已登记成果 '+row.evidence:'待验收');a.querySelector('button').onclick=()=>call('/review',row);
+if(!row.done){const e=document.createElement('input');e.placeholder='提交记录或测试依据';const b=document.createElement('button');b.textContent='登记成果';b.onclick=()=>call('/finish',{id:row.id,evidence:e.value});a.append(e,b)}
+$('main').append(a)}}
+$('form').onsubmit=e=>{e.preventDefault();call('/add',{title:$('#t').value,owner:$('#o').value})};call('/tasks')
+</script>
