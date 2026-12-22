@@ -17,7 +17,7 @@ export function createReviewer(env,send=fetch){
     }
     const request={model:remote?env.AI_MODEL:'qwen2.5:0.5b-instruct',stream:false,
       messages:[{role:'user',content:'请用中文为下列任务提出一条可以实际执行的验收建议，说明输入和预期结果。任务：'+title}],
-      ...(remote?{max_tokens:128,...(env.AI_MODEL==='qwen-plus'?{enable_thinking:false}:{})}:{options:{num_predict:80,num_thread:4,temperature:0.1}})};
+      ...(remote?{max_tokens:128,...(['qwen-plus','qwen3.5-35b-a3b'].includes(env.AI_MODEL)?{enable_thinking:false}:{})}:{options:{num_predict:80,num_thread:4,temperature:0.1}})};
     try{
       const response=await send(endpoint,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(180000),body:JSON.stringify(request)});
       if(!response.ok) throw Error();

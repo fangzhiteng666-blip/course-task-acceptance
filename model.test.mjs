@@ -27,3 +27,11 @@ for(const response of [new Response(null,{status:401}),Response.json({choices:[]
 }
 console.log('PASS offline protocol only, no network: authorization, request, result, concurrency, failure, no retry');
 
+const alternate=createReviewer({...cfg,AI_MODEL:'qwen3.5-35b-a3b'},async(url,init)=>{
+  const request=JSON.parse(init.body)
+  assert.equal(request.model,'qwen3.5-35b-a3b')
+  assert.equal(request.enable_thinking,false)
+  return Response.json({choices:[{message:{content:'模拟返回'}}]})
+})
+assert.equal(await alternate('测试'),'外部模型建议 · 模拟返回')
+console.log('PASS offline qwen3.5-35b-a3b request')
