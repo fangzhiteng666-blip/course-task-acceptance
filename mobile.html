@@ -16,7 +16,7 @@ details,.issue{margin-top:12px;border-top:1px solid #e1e9ed;padding-top:10px}
 #msg:not(:empty),.answer:not(:empty){padding:12px;background:#e2f2ef;border-radius:8px;white-space:pre-wrap}
 #msg.error{background:#ffe9dc;color:#872e17}button:disabled{opacity:.6}
 .row+.row,details form{margin-top:10px}.bar{height:9px;background:#e2eaf0;border-radius:6px;overflow:hidden}.bar div{background:#148877;height:100%}
-@media(max-width:650px){body{padding:14px}h1{font-size:21px}.metric{padding:10px;font-size:14px}nav{gap:6px}nav button{padding:7px 10px}.row input{flex-basis:100%}section,article{padding:14px}}
+@media(max-width:650px){button,select,summary{min-height:44px}nav button{flex:1 1 42%}h2{overflow-wrap:anywhere}.metric{min-width:0}input{font-size:16px}body{padding:14px}h1{font-size:21px}.metric{padding:10px;font-size:14px}nav{gap:6px}nav button{padding:7px 10px}.row input{flex-basis:100%}section,article{padding:14px}}
 </style></head><body>
 <header><h1>课程项目任务与验收管理系统</h1><button class="light" id="refresh">刷新记录</button></header>
 <div class="metrics"></div>
@@ -93,7 +93,7 @@ function taskCard(task){
   }
   const details=element(card,'details','');
   element(details,'summary','AI 验收建议');
-  element(details,'p','只发送任务标题，建议需人工核对。','meta');
+  element(details,'p',state.external?'外部服务将收到任务标题。核对免费额度后再点击，限一次。':'本机推理，仅用标题生成建议，需人工核对。','meta');
   const button=element(details,'button','生成验收建议');
   const answer=element(details,'p','','answer');
   button.onclick=async()=>{

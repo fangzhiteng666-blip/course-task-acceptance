@@ -11,7 +11,7 @@ const port = Number(process.env.WORK_PORT || 17621);
 const host = '127.0.0.1:' + port;
 const list = () => db.prepare('SELECT * FROM work ORDER BY id DESC').all();
 const snapshot = () => ({
-  tasks:list(), issues:db.prepare('SELECT * FROM issue ORDER BY id DESC').all(),
+  external:Boolean(process.env.AI_URL),tasks:list(), issues:db.prepare('SELECT * FROM issue ORDER BY id DESC').all(),
   history:db.prepare('SELECT * FROM history ORDER BY id DESC').all()
 });
 function reject(status,message) {
@@ -70,29 +70,10 @@ function change(path,data) {
   db.prepare('INSERT INTO history(work_id,action,note) VALUES(?,?,?)').run(id,action,note);
 }
 
-// 仅使用任务标题，模型输出只读。外部接口与本机模型共用建议入口。
-async function review(id) {
-  const title=find(id).title;
-  const remote=process.env.AI_URL;
-  const headers={'Content-Type':'application/json'};
-  if(remote) {
-    if(!remote.startsWith('https://') || !process.env.AI_KEY || !process.env.AI_MODEL) reject(503,'请核对外部模型配置');
-    headers.Authorization='Bearer '+process.env.AI_KEY;
-  }
-  try {
-    const response=await fetch(remote || 'http://127.0.0.1:17561/api/chat',{
-      method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(180000),
-      body:JSON.stringify({model:remote?process.env.AI_MODEL:'qwen2.5:0.5b-instruct',stream:false,
-        messages:[{role:'user',content:'请用中文为下列任务提出一条可以实际执行的验收建议，说明输入和预期结果。任务：'+title}],
-        ...(remote?{max_tokens:180}:{options:{num_predict:80,num_thread:4,temperature:0.1}})})
-    });
-    if(!response.ok) throw Error();
-    const body=await response.json();
-    const answer=remote?body.choices?.[0]?.message?.content:body.message?.content;
-    if(typeof answer!=='string'||!answer.trim()) throw Error();
-    return (remote?'外部模型':'本机 Qwen')+'建议 · '+answer.trim();
-  } catch { reject(502,'模型暂不可用，请检查服务和配置。仍可手动登记验收依据。'); }
-}
+// 模型只接收标题，不持有数据库连接，结果须由人核对。
+import {createReviewer} from './model.mjs';
+const suggest=createReviewer(process.env);
+function review(id){return suggest(find(id).title)}
 
 createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json; charset=utf-8');

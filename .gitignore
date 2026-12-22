@@ -1,3 +1,11 @@
-work.db*
-.env
+*.db*
+*.sqlite*
+.env*
 node_modules/
+*.log
+*.pem
+*.key
+*.zip
+*.mp4
+*.docx
+*.json
